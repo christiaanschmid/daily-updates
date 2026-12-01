@@ -5,12 +5,13 @@
 #
 # Run with: composer desktop:release            (runs in the background)
 #           composer desktop:release -- --no-dmg (zip only)
+#           composer desktop:release -- --no-github-release
 #           bash scripts/release-desktop-app.sh --foreground
 #
 # The quick checks run first, in the foreground, so a dirty folder or missing
 # keychain profile fails right away. The build, notarization checks, stapling,
-# zip, dmg and a git tag (v<version>, pushed to GitHub) then run in the
-# background under `caffeinate`, logged to
+# zip, dmg, a git tag (v<version>, pushed to GitHub) and a draft GitHub
+# Release with the zip and dmg attached then run in the background under `caffeinate`, logged to
 # storage/logs/desktop-release-*.log, with a macOS notification at the end.
 set -euo pipefail
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -22,11 +23,13 @@ dist="nativephp/electron/dist"
 foreground=false
 background_child=false
 make_dmg=true
+github_release=true
 for arg in "$@"; do
     case "$arg" in
         --foreground) foreground=true ;;
         --background-child) background_child=true ;;
         --no-dmg) make_dmg=false ;;
+        --no-github-release) github_release=false ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -69,6 +72,10 @@ preflight() {
 
 if ! $background_child; then
     preflight
+    if $github_release && ! { command -v gh >/dev/null && gh auth status >/dev/null 2>&1; }; then
+        echo "Note: gh isn't installed or signed in, so this release won't make a GitHub Release."
+        echo "      Set it up with: brew install gh && gh auth login"
+    fi
 fi
 
 if ! $foreground && ! $background_child; then
@@ -76,6 +83,7 @@ if ! $foreground && ! $background_child; then
     log="storage/logs/desktop-release-$(date +%Y%m%d-%H%M%S).log"
     args=(--background-child)
     $make_dmg || args+=(--no-dmg)
+    $github_release || args+=(--no-github-release)
     # caffeinate keeps the Mac awake while notarytool waits on Apple.
     nohup caffeinate -i bash "$self" "${args[@]}" >"$log" 2>&1 </dev/null &
     echo "Release started in the background (process $!)."
@@ -169,24 +177,72 @@ if $make_dmg; then
     fi
 fi
 
+# Steps 6 and 7 run after the files are made, so a problem there is a warning,
+# not a failure: the zip and dmg are still fine to share.
+warnings=()
+
 echo "== 6. Tag the release on GitHub =="
-# The files are already made, so a problem here is a warning, not a failure.
 tag="v$version"
-tag_note=""
+tag_pushed=false
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    tag_note="Tag $tag already exists, so it was left alone."
+    warnings+=("Tag $tag already exists, so it was left alone.")
 elif ! git tag -a "$tag" -m "Daily Updates $version" "$commit"; then
-    tag_note="Couldn't create tag $tag."
+    warnings+=("Couldn't create tag $tag.")
 elif ! git push origin "refs/tags/$tag"; then
-    tag_note="Tag $tag was made here but not pushed. Push it with: git push origin $tag"
+    warnings+=("Tag $tag was made here but not pushed. Push it with: git push origin $tag")
 else
     echo "Tagged ${commit:0:7} as $tag and pushed it."
+    tag_pushed=true
 fi
-[ -n "$tag_note" ] && echo "Warning: $tag_note" >&2
+
+echo "== 7. Make a draft GitHub Release =="
+# A draft is visible only to people who can edit the repo. Publish it on GitHub
+# once you've checked the installed app works.
+assets=("$dist/$zip_name")
+install_step="Unzip the zip and drag Daily Updates to Applications."
+if [ -n "$dmg_name" ]; then
+    assets+=("$dist/$dmg_name")
+    install_step="Open the dmg and drag Daily Updates to Applications, or unzip the zip and drag the app there."
+fi
+notes=$(cat <<NOTES
+Daily Updates $version for Macs with Apple silicon, built from ${commit:0:7}.
+
+To update:
+1. Quit Daily Updates.
+2. $install_step
+3. Choose Replace when asked.
+4. Open the app. Your logs are kept.
+NOTES
+)
+if ! $github_release; then
+    echo "Skipped (--no-github-release)."
+elif ! $tag_pushed; then
+    warnings+=("No GitHub Release was made, because tag $tag wasn't pushed by this run.")
+elif ! command -v gh >/dev/null; then
+    warnings+=("No GitHub Release was made: the gh command isn't installed. Install it with: brew install gh")
+elif ! gh auth status >/dev/null 2>&1; then
+    warnings+=("No GitHub Release was made: gh isn't signed in. Run: gh auth login")
+elif ! release_url=$(gh release create "$tag" "${assets[@]}" --draft --verify-tag \
+        --title "Daily Updates $version" --notes "$notes"); then
+    warnings+=("Couldn't make the GitHub Release. Check the log, then try: gh release create $tag --draft")
+else
+    echo "Made draft release: $release_url"
+    echo "Publish it on GitHub after you've checked the app."
+fi
+
+for w in ${warnings[@]+"${warnings[@]}"}; do
+    echo "Warning: $w" >&2
+done
 
 echo "== Done =="
 echo "Share these (not NativePHP's own \"Daily Updates-$version-*\" files):"
 echo "  $PWD/$dist/$zip_name"
 [ -n "$dmg_name" ] && echo "  $PWD/$dist/$dmg_name"
 echo "Open the installed app and check it works before you send it."
-notify "Daily Updates $version is ready" "${tag_note:-Files are in $dist}"
+if [ ${#warnings[@]} -gt 0 ]; then
+    notify "Daily Updates $version is ready, with warnings" "${warnings[0]}"
+elif $github_release; then
+    notify "Daily Updates $version is ready" "The draft release is on GitHub"
+else
+    notify "Daily Updates $version is ready" "Files are in $dist"
+fi

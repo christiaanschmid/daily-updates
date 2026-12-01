@@ -51,6 +51,37 @@ test('with the version both started from, an edited bullet replaces the old one 
         ->and(LogMerge::threeWay($list('X'), $list('X here'), $list('X there')))->toBe($list('X there', 'X here'));
 });
 
+test('editing different sub-bullets on each side merges them, without repeating the parent bullet', function () {
+    $nested = fn (string ...$items) => '<ul><li><p>Testing</p><ul>'.implode('', array_map(fn ($item) => "<li><p>{$item}</p></li>", $items)).'</ul></li><li><p>After</p></li></ul>';
+
+    // One side rewords a sub-bullet while the other types in another.
+    expect(LogMerge::threeWay($nested('A', 'B', 'C -'), $nested('A', 'B', 'C - done'), $nested('A, reworded', 'B', 'C -')))
+        ->toBe($nested('A, reworded', 'B', 'C - done'))
+        // A sub-bullet added on each side.
+        ->and(LogMerge::threeWay($nested('A'), $nested('A', 'Mine'), $nested('A', 'Theirs')))->toBe($nested('A', 'Theirs', 'Mine'))
+        // Only the conflicting sub-bullet is kept twice.
+        ->and(LogMerge::threeWay($nested('A', 'X'), $nested('A', 'X here'), $nested('A', 'X there')))->toBe($nested('A', 'X there', 'X here'));
+});
+
+test('a nested list survives a three-way merge with numbered lists and paragraphs around it', function () {
+    $html = fn (string $extra) => '<p>Intro</p><ol><li><p>One</p><ul><li><p>Deep</p><ol><li><p>Deeper</p></li></ol></li></ul></li><li><p>Two</p></li></ol><p>'.$extra.'</p>';
+
+    expect(LogMerge::threeWay($html('Base'), $html('Mine'), $html('Base')))->toBe($html('Mine'))
+        ->and(LogMerge::threeWay($html('Base'), $html('Base'), $html('Theirs')))->toBe($html('Theirs'))
+        ->and(LogMerge::threeWay('<p>Base</p>', '<p>Base</p><p>Mine</p>', '<p>Theirs</p><p>Base</p>'))->toBe('<p>Theirs</p><p>Base</p><p>Mine</p>');
+});
+
+test('without a base, a sub-bullet added on the other side joins its parent instead of repeating it', function () {
+    expect(LogMerge::html(
+        '<ul><li><p>Testing</p><ul><li><p>A</p></li></ul></li></ul>',
+        '<ul><li><p>Testing</p><ul><li><p>A</p></li><li><p>B</p></li></ul></li></ul>',
+    ))->toBe('<ul><li><p>Testing</p><ul><li><p>A</p></li><li><p>B</p></li></ul></li></ul>')
+        ->and(LogMerge::html(
+            '<ul><li><p>Testing</p></li></ul>',
+            '<ul><li><p>Testing</p><ul><li><p>New</p></li></ul></li></ul>',
+        ))->toBe('<ul><li><p>Testing</p><ul><li><p>New</p></li></ul></li></ul>');
+});
+
 // --- Saving over a change made elsewhere -----------------------------------
 
 test('saving after the log changed elsewhere keeps both, and sends the result to the editor', function () {

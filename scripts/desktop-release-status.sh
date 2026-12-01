@@ -36,6 +36,7 @@ if [ -n "$process" ]; then
 elif grep -q '^== Done ==' "$log"; then
     echo "Latest:  finished"
     sed -n '/^Share these/,/^Open the installed app/p' "$log" | sed '$d'
+    awk '/^Made draft release:/ { print "Draft release on GitHub (publish it once you have checked the app):"; print "  " $4 }' "$log"
 elif grep -q '^Release failed' "$log"; then
     echo "Latest:  failed during ${step:-the checks}"
     echo "Last lines of the log:"

@@ -20,6 +20,9 @@ use Illuminate\Support\Collection;
  * changes since then are applied, bullet by bullet, so an edited bullet replaces
  * the old one where it was and a deleted one stays deleted. Where both sides
  * changed the same bullets differently, both are kept, the other side's first.
+ *
+ * Nested bullets count on their own in both cases, so a change to one sub-bullet
+ * never repeats the bullet it sits under, or its other sub-bullets.
  */
 class LogMerge
 {
@@ -90,9 +93,7 @@ class LogMerge
                 continue;
             }
 
-            $list = $node instanceof DOMElement && in_array($node->tagName, ['ul', 'ol'], true)
-                ? self::lastChildList($body, $node->tagName)
-                : null;
+            $list = self::isList($node) ? self::lastChildList($body, $node->tagName) : null;
 
             if ($list === null) {
                 $body->appendChild($node);
@@ -101,13 +102,7 @@ class LogMerge
             }
 
             // The same kind of list on both sides: add its new bullets to the existing one.
-            foreach (iterator_to_array($node->childNodes) as $item) {
-                $itemHtml = $document->saveHTML($item);
-
-                if ($itemHtml === false || ! self::childrenHtml($document, $list)->contains($itemHtml)) {
-                    $list->appendChild($item);
-                }
-            }
+            self::mergeList($document, $list, $node);
         }
 
         return self::childrenHtml($document, $body)->implode('');
@@ -133,9 +128,11 @@ class LogMerge
     }
 
     /**
-     * A section as a list of units: each bullet of a top-level list, and each other
-     * top-level block, as its HTML. A bullet's unit starts with its list's tag, so
-     * the lists can be rebuilt.
+     * A section as a list of units: each bullet, at any depth, and each other
+     * top-level block, as its HTML. A bullet's unit is its own content without its
+     * nested lists, and starts with the path of list tags down to it (such as
+     * "ul/ul"), so the lists can be rebuilt. Editing a nested bullet then changes
+     * only its own unit, not the bullet it sits under.
      *
      * @return list<string>
      */
@@ -150,12 +147,8 @@ class LogMerge
         $units = [];
 
         foreach ($body->childNodes ?? [] as $node) {
-            if ($node instanceof DOMElement && in_array($node->tagName, ['ul', 'ol'], true)) {
-                foreach ($node->childNodes as $item) {
-                    if ($item instanceof DOMElement && $item->tagName === 'li') {
-                        $units[] = $node->tagName.':'.$document->saveHTML($item);
-                    }
-                }
+            if (self::isList($node)) {
+                self::listUnits($document, $node, [$node->tagName], $units);
 
                 continue;
             }
@@ -167,27 +160,83 @@ class LogMerge
     }
 
     /**
+     * @param  list<string>  $path
+     * @param  list<string>  $units
+     */
+    protected static function listUnits(DOMDocument $document, DOMElement $list, array $path, array &$units): void
+    {
+        foreach ($list->childNodes as $item) {
+            if (! $item instanceof DOMElement || $item->tagName !== 'li') {
+                continue;
+            }
+
+            $units[] = implode('/', $path).':'.self::ownHtml($document, $item);
+
+            foreach ($item->childNodes as $child) {
+                if (self::isList($child)) {
+                    self::listUnits($document, $child, [...$path, $child->tagName], $units);
+                }
+            }
+        }
+    }
+
+    /**
      * @param  list<string>  $units
      */
     protected static function fromUnits(array $units): string
     {
         $html = '';
-        $openList = null;
+        // The lists open around the current bullet, outermost first; each has an open bullet.
+        $open = [];
+
+        $close = function (int $depth) use (&$html, &$open) {
+            while (count($open) > $depth) {
+                $html .= '</li></'.array_pop($open).'>';
+            }
+        };
 
         foreach ($units as $unit) {
-            [$list, $unitHtml] = explode(':', $unit, 2);
-            $list = $list === '' ? null : $list;
+            [$path, $unitHtml] = explode(':', $unit, 2);
 
-            if ($list !== $openList) {
-                $html .= $openList !== null ? "</{$openList}>" : '';
-                $html .= $list !== null ? "<{$list}>" : '';
-                $openList = $list;
+            if ($path === '') {
+                $close(0);
+                $html .= $unitHtml;
+
+                continue;
             }
 
-            $html .= $unitHtml;
+            $path = explode('/', $path);
+            $shared = 0;
+
+            while ($shared < count($path) && $shared < count($open) && $open[$shared] === $path[$shared]) {
+                $shared++;
+            }
+
+            if ($shared === count($path)) {
+                // A sibling in an open list: finish the bullet before it.
+                $close($shared);
+                $html .= '</li>';
+            } else {
+                $close($shared);
+
+                for ($depth = $shared; $depth < count($path); $depth++) {
+                    // A bullet whose parent is gone still needs a bullet to sit in.
+                    if ($depth > $shared) {
+                        $html .= '<li>';
+                    }
+
+                    $html .= "<{$path[$depth]}>";
+                    $open[] = $path[$depth];
+                }
+            }
+
+            // The bullet stays open, for any nested list under it.
+            $html .= substr($unitHtml, 0, -strlen('</li>'));
         }
 
-        return $html.($openList !== null ? "</{$openList}>" : '');
+        $close(0);
+
+        return $html;
     }
 
     /**
@@ -310,6 +359,75 @@ class LogMerge
         }
 
         return $matches;
+    }
+
+    /**
+     * Add the bullets of one list to another. A bullet that is already there, by its
+     * own content, isn't added again: its nested bullets are merged into it instead.
+     */
+    protected static function mergeList(DOMDocument $document, DOMElement $into, DOMElement $from): void
+    {
+        foreach (iterator_to_array($from->childNodes) as $item) {
+            $itemHtml = $document->saveHTML($item);
+
+            if ($itemHtml !== false && self::childrenHtml($document, $into)->contains($itemHtml)) {
+                continue;
+            }
+
+            $existing = $item instanceof DOMElement && $item->tagName === 'li'
+                ? self::itemWithOwnHtml($document, $into, self::ownHtml($document, $item))
+                : null;
+
+            if ($existing === null) {
+                $into->appendChild($item);
+
+                continue;
+            }
+
+            foreach (iterator_to_array($item->childNodes) as $child) {
+                if (! self::isList($child)) {
+                    continue;
+                }
+
+                $nested = self::lastChildList($existing, $child->tagName);
+                $nested === null ? $existing->appendChild($child) : self::mergeList($document, $nested, $child);
+            }
+        }
+    }
+
+    protected static function itemWithOwnHtml(DOMDocument $document, DOMElement $list, string $ownHtml): ?DOMElement
+    {
+        foreach ($list->childNodes as $item) {
+            if ($item instanceof DOMElement && $item->tagName === 'li' && self::ownHtml($document, $item) === $ownHtml) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A bullet's HTML without its nested lists.
+     */
+    protected static function ownHtml(DOMDocument $document, DOMElement $item): string
+    {
+        $copy = $item->cloneNode(true);
+
+        foreach (iterator_to_array($copy->childNodes) as $child) {
+            if (self::isList($child) || ($child->nodeType === XML_TEXT_NODE && trim($child->textContent) === '')) {
+                $copy->removeChild($child);
+            }
+        }
+
+        return (string) $document->saveHTML($copy);
+    }
+
+    /**
+     * @phpstan-assert-if-true DOMElement $node
+     */
+    protected static function isList(DOMNode $node): bool
+    {
+        return $node instanceof DOMElement && in_array($node->tagName, ['ul', 'ol'], true);
     }
 
     protected static function body(DOMDocument $document, string $html): ?DOMElement

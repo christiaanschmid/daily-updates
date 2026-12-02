@@ -67,6 +67,23 @@ class CloudClient
         $this->http($url)->withToken($token)->delete('/api/desktop/sync')->throw();
     }
 
+    /**
+     * Send feedback from this Mac to the hosted app, with the sync token when this
+     * Mac syncs, so it is tied to the account.
+     *
+     * @param  array<string, mixed>  $feedback
+     */
+    public function sendFeedback(array $feedback, ?string $url = null, ?string $token = null): void
+    {
+        $request = $this->http($url);
+
+        if ($token !== null) {
+            $request->withToken($token);
+        }
+
+        $request->post('/api/feedback', $feedback)->throw();
+    }
+
     protected function http(?string $url = null): PendingRequest
     {
         return Http::baseUrl(rtrim($url ?? $this->baseUrl(), '/'))->acceptJson()->asJson()->timeout(30)

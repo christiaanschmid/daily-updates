@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Events\FeedbackRequested;
 use App\Events\SyncNowRequested;
 use Native\Desktop\Contracts\ProvidesPhpIni;
 use Native\Desktop\Facades\Menu;
@@ -62,6 +63,9 @@ class NativeAppServiceProvider implements ProvidesPhpIni
                 Menu::route('dashboard', __('History'), 'CmdOrCtrl+3'),
             )->label(__('Go')),
             Menu::window(),
+            Menu::make(
+                Menu::label(__('Send Feedback…'))->event(FeedbackRequested::class),
+            )->label(__('Help')),
         );
     }
 

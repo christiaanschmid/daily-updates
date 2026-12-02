@@ -103,7 +103,7 @@
                         <x-rich-editor
                             :property="$section"
                             :label="__($heading)"
-                            :autofocus="$section === 'done' && $startedHere"
+                            :autofocus="($section === 'done' && $startedHere) || ($focusAtEnd && $loop->last)"
                             wire:key="editor-{{ $section }}"
                         />
                     </div>
@@ -165,7 +165,12 @@
             @endif
         </div>
 
-        <div class="sticky bottom-0 flex justify-center pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {{-- ⌘E starts editing with the cursor at the end of the last line, unless a dialog is open. --}}
+        <div
+            class="sticky bottom-0 flex justify-center pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+            x-data
+            x-on:keydown.meta.e.window="if (! $event.repeat && ! document.querySelector('dialog[open]')) { $event.preventDefault(); $wire.edit(true) }"
+        >
             <div class="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-line bg-overlay p-1.5 shadow-[0_12px_32px_var(--color-shadow)]" data-action-bar>
                 <flux:modal.trigger name="confirm-update-deletion">
                     <button type="button" class="{{ $barButton }} text-ink-muted hover:text-red-600 dark:hover:text-red-300">
@@ -184,9 +189,10 @@
                     <span x-text="copied ? @js(__('Copied')) : @js(__('Copy as text'))">{{ __('Copy as text') }}</span>
                 </button>
 
-                <button type="button" class="{{ $barPrimary }}" wire:click="edit">
+                <button type="button" class="{{ $barPrimary }}" wire:click="edit" title="{{ __('Edit (⌘E)') }}" aria-keyshortcuts="Meta+E">
                     <flux:icon.pencil-square variant="micro" />
                     {{ __('Edit') }}
+                    <kbd class="font-sans text-xs font-normal opacity-70 max-sm:hidden">⌘E</kbd>
                 </button>
             </div>
         </div>

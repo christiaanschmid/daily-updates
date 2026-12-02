@@ -402,3 +402,31 @@ test('the huddle says when there is nothing to share yet', function () {
         ->assertSee('Nothing to share yet')
         ->assertDontSee('Someone else\'s work');
 });
+
+test('editing from the keyboard puts the cursor at the end of the last section', function () {
+    $user = User::factory()->cloudPlan()->create();
+    DailyUpdate::factory()->for($user)->create(['date' => '2026-10-26', 'done' => '<p>Deploy ABC-101</p>']);
+
+    $this->actingAs($user);
+
+    Livewire::test(Show::class, ['date' => '2026-10-26'])
+        ->assertSee('aria-keyshortcuts="Meta+E"', escape: false)
+        ->call('edit', true)
+        ->assertSet('editing', true)
+        ->assertSet('focusAtEnd', true)
+        ->assertSeeHtml('autofocus: true')
+        ->call('save')
+        ->assertSet('focusAtEnd', false);
+});
+
+test('editing from the Edit button does not move the cursor', function () {
+    $user = User::factory()->cloudPlan()->create();
+    DailyUpdate::factory()->for($user)->create(['date' => '2026-10-26', 'done' => '<p>Deploy ABC-101</p>']);
+
+    $this->actingAs($user);
+
+    Livewire::test(Show::class, ['date' => '2026-10-26'])
+        ->call('edit')
+        ->assertSet('focusAtEnd', false)
+        ->assertSeeHtml('autofocus: false');
+});

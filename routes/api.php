@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\DesktopConnectionController;
+use App\Http\Controllers\Api\FeedbackController;
 use App\Http\Controllers\Api\SyncController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,3 +17,6 @@ Route::prefix('desktop/sync')->middleware('throttle:60,1')->group(function () {
     Route::post('/', [SyncController::class, 'sync'])->name('api.desktop.sync');
     Route::delete('/', [SyncController::class, 'disconnect'])->name('api.desktop.sync.disconnect');
 });
+
+// Feedback from the Mac app. Its token, when it syncs, ties the feedback to the account.
+Route::post('feedback', [FeedbackController::class, 'store'])->middleware('throttle:5,1')->name('api.feedback.store');

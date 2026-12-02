@@ -26,6 +26,11 @@
             <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
                 {{ __('Settings') }}
             </flux:menu.item>
+            <flux:modal.trigger name="send-feedback">
+                <flux:menu.item icon="chat-bubble-left-ellipsis" data-test="feedback-menu-item">
+                    {{ __('Send feedback') }}
+                </flux:menu.item>
+            </flux:modal.trigger>
             @unlessdesktop
                 <form method="POST" action="{{ route('logout') }}" class="w-full">
                     @csrf

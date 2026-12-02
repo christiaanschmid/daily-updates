@@ -46,6 +46,13 @@ class Show extends Component
     public bool $startedHere = false;
 
     /**
+     * Whether the editors open with the cursor at the end of the last section, as
+     * when editing starts from the keyboard.
+     */
+    #[Locked]
+    public bool $focusAtEnd = false;
+
+    /**
      * When the update was last saved on this page, for the save status.
      */
     public ?string $lastSavedAt = null;
@@ -142,14 +149,16 @@ class Show extends Component
         }
 
         $this->editing = false;
+        $this->focusAtEnd = false;
 
         Flux::toast(variant: 'success', text: __('Update saved.'));
     }
 
     /**
-     * Start editing the saved update.
+     * Start editing the saved update. From the keyboard shortcut, the cursor starts
+     * at the end of the last line.
      */
-    public function edit(): void
+    public function edit(bool $focusAtEnd = false): void
     {
         abort_if($this->locked, 403);
 
@@ -166,6 +175,7 @@ class Show extends Component
             }
         }
 
+        $this->focusAtEnd = $focusAtEnd;
         $this->editing = true;
     }
 

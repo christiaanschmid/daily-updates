@@ -49,6 +49,17 @@
 
                         <livewire:desktop.sync-status />
 
+                        <flux:modal.trigger name="send-feedback">
+                            <button
+                                type="button"
+                                class="grid size-8 cursor-pointer place-items-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+                                aria-label="{{ __('Send feedback') }}"
+                                title="{{ __('Send feedback') }}"
+                            >
+                                <flux:icon.chat-bubble-left-ellipsis variant="outline" class="size-[18px]" />
+                            </button>
+                        </flux:modal.trigger>
+
                         <a
                             href="{{ route('profile.edit') }}"
                             class="grid size-8 place-items-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink"
@@ -100,6 +111,8 @@
         @else
             {{ $slot }}
         @enddesktop
+
+        <livewire:feedback.form />
 
         @persist('toast')
             <flux:toast />

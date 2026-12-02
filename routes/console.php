@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CloudLink;
+use App\Models\Feedback;
 use App\Models\User;
 use App\Support\Desktop;
 use App\Sync\CloudSync;
@@ -29,6 +30,31 @@ Artisan::command('cloud-plan:grant {email} {--revoke : Take the cloud plan away 
 
     return 0;
 })->purpose('Give an account the cloud plan without a subscription, or take it away');
+
+Artisan::command('feedback:list {--limit=20 : How many to show, newest first} {--kind= : Only idea, problem or other}', function () {
+    $feedback = Feedback::query()
+        ->with('user')
+        ->when($this->option('kind'), fn ($query, $kind) => $query->where('kind', $kind))
+        ->latest('id')
+        ->limit((int) $this->option('limit'))
+        ->get();
+
+    if ($feedback->isEmpty()) {
+        $this->comment('No feedback yet.');
+
+        return 0;
+    }
+
+    foreach ($feedback as $item) {
+        $from = $item->user->email ?? $item->reply_to ?? 'anonymous';
+
+        $this->line("<info>#{$item->id}</info> {$item->created_at->format('Y-m-d H:i')} · ".Feedback::KINDS[$item->kind]." · {$item->source} · {$from}".($item->page ? " · {$item->page}" : ''));
+        $this->line($item->message);
+        $this->newLine();
+    }
+
+    return 0;
+})->purpose('Read the feedback people sent from the app, newest first');
 
 Artisan::command('cloud:sync', function (CloudSync $sync) {
     if ($sync->link() === null) {

@@ -48,23 +48,21 @@
                     <p class="max-w-lg text-[19px] leading-relaxed text-ink-muted">
                         {{ __('Jot down what you get done as the day goes. Next morning, open Huddle and your update is ready to read out or paste into chat.') }}
                     </p>
-                    <div class="flex flex-wrap gap-3 pt-2">
-                        @if (Route::has('register'))
-                            <a href="{{ route('register') }}" class="inline-flex min-h-12 items-center rounded-[10px] bg-accent px-5.5 font-medium text-accent-foreground hover:opacity-90">
-                                {{ __('Start your log') }}
+                    {{-- Two ways in: the web app, or the Mac app. Log in stays in the header. --}}
+                    <div class="flex flex-col gap-3 pt-2">
+                        <div class="flex flex-wrap gap-3">
+                            @if (Route::has('register'))
+                                <a href="{{ route('register') }}" class="inline-flex min-h-12 items-center justify-center rounded-[10px] bg-accent px-5.5 font-medium max-sm:w-full text-accent-foreground hover:opacity-90">
+                                    {{ __('Start your log') }}
+                                </a>
+                            @endif
+                            <a href="{{ route('download.mac') }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-canvas px-5.5 max-sm:w-full font-medium text-ink hover:bg-hover">
+                                <flux:icon.arrow-down-tray variant="mini" class="size-[18px] text-ink-muted" aria-hidden="true" />
+                                {{ __('Download for Mac') }}
                             </a>
-                        @endif
-                        <a href="{{ route('login') }}" class="inline-flex min-h-12 items-center rounded-[10px] border border-line-strong bg-canvas px-5.5 font-medium text-ink hover:bg-hover">
-                            {{ __('Log in') }}
-                        </a>
+                        </div>
+                        <p class="text-sm text-ink-muted">{{ __('Runs in your browser, or as an app on Apple silicon Macs.') }}</p>
                     </div>
-                    <p class="text-[15px] text-ink-muted">
-                        {{ __('Prefer an app?') }}
-                        <a href="{{ route('download.mac') }}" class="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-                            <flux:icon.arrow-down-tray variant="micro" class="size-4" aria-hidden="true" />
-                            {{ __('Download for Mac') }}
-                        </a>
-                    </p>
                 </div>
 
                 {{-- A picture of today's log, drawn in HTML so it follows the theme. --}}

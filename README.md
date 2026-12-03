@@ -46,7 +46,7 @@ Start the app:
 composer run dev
 ```
 
-Open the URL it prints (by default http://localhost:8000), register an account, and start logging. If you use [Laravel Herd](https://herd.laravel.com), the app is served at `http://daily-updates.test` without running a server yourself; run `npm run dev` for live asset reloading, or `npm run build` once.
+Open the URL it prints (by default http://localhost:8000), register an account, and start logging. If you use [Laravel Herd](https://herd.laravel.com), the app is served at `https://dailyupdates.test` without running a server yourself; run `npm run dev` for live asset reloading, or `npm run build` once.
 
 ## Hosting on Laravel Cloud
 

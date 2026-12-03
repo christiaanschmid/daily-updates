@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Desktop\OpenExternalLinkController;
+use App\Http\Controllers\DownloadMacAppController;
 use App\Livewire\Desktop\Connect;
 use App\Livewire\Updates\Huddle;
 use App\Livewire\Updates\Index;
@@ -17,6 +18,9 @@ Route::get('/', function () {
 
     return view('welcome');
 })->name('home');
+
+// The newest Mac app dmg, linked from the home page.
+Route::get('download/mac', DownloadMacAppController::class)->name('download.mac');
 
 // Paddle's default payment link: it opens checkouts for payments and payment method updates.
 Route::view('pay', 'pay')->name('pay');

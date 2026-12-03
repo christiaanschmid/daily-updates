@@ -58,6 +58,13 @@
                             {{ __('Log in') }}
                         </a>
                     </div>
+                    <p class="text-[15px] text-ink-muted">
+                        {{ __('Prefer an app?') }}
+                        <a href="{{ route('download.mac') }}" class="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                            <flux:icon.arrow-down-tray variant="micro" class="size-4" aria-hidden="true" />
+                            {{ __('Download for Mac') }}
+                        </a>
+                    </p>
                 </div>
 
                 {{-- A picture of today's log, drawn in HTML so it follows the theme. --}}
@@ -148,10 +155,15 @@
                                 {{ __('Create your account') }}
                             </a>
                         @endif
+                        <a href="{{ route('download.mac') }}" class="inline-flex min-h-12 items-center gap-2 rounded-[10px] bg-white px-6 font-medium text-zinc-950 hover:bg-zinc-100">
+                            <flux:icon.arrow-down-tray variant="micro" class="size-4" aria-hidden="true" />
+                            {{ __('Download for Mac') }}
+                        </a>
                         <a href="{{ route('login') }}" class="inline-flex min-h-12 items-center rounded-[10px] border border-zinc-600 px-6 font-medium text-white hover:bg-white/10">
                             {{ __('Log in') }}
                         </a>
                     </div>
+                    <p class="text-sm text-zinc-400">{{ __('For Macs with Apple silicon, macOS 12 or newer.') }}</p>
                 </div>
             </section>
         </main>

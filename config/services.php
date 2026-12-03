@@ -35,6 +35,12 @@ return [
         'url' => env('DAILY_UPDATES_CLOUD_URL', 'https://dailyupdates.app'),
     ],
 
+    // Where the home page's Download for Mac button finds the newest dmg: the
+    // latest published (not draft) GitHub Release of this repository.
+    'mac_app' => [
+        'repo' => env('MAC_APP_RELEASES_REPO', 'christiaanschmid/daily-updates'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
